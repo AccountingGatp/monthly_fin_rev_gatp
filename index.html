@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Monthly Financial Review - Fixed v4</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<style>
+  :root{
+    --ink:#1c2b39;
+    --ink-2:#2a3d4f;
+    --paper:#faf9f6;
+    --panel:#ffffff;
+    --rule:#d9d4c4;
+    --rule-soft:#e8e5da;
+    --text:#20262b;
+    --muted:#6b7280;
+    --review:#a6790a;
+    --review-bg:#fbf1dd;
+    --issue:#9e3b2b;
+    --issue-bg:#f8e6e2;
+    --normal:#3b6142;
+    --normal-bg:#e8f0e6;
+    --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--paper);color:var(--text);font-family:var(--sans);}
+  body{min-height:100vh;}
+  #app{display:flex;min-height:100vh;}
+
+  /* Left ledger-tab rail */
+  nav.rail{
+    width:196px;flex:0 0 196px;background:var(--ink);color:#e7e9ec;
+    padding:22px 0 22px 0;display:flex;flex-direction:column;gap:2px;
+  }
+  nav.rail .brand{
+    font-family:var(--serif);font-size:17px;line-height:1.25;padding:0 18px 18px 18px;
+    border-bottom:1px solid rgba(255,255,255,0.14);margin-bottom:10px;
+  }
+  nav.rail .brand small{display:block;font-family:var(--sans);font-size:10.5px;letter-spacing:.04em;color:#b7c0c8;margin-top:4px;}
+  nav.rail button.tab{
+    all:unset;cursor:pointer;padding:11px 18px;font-size:13.5px;color:#c7ced4;
+    border-left:3px solid transparent;display:flex;align-items:center;justify-content:space-between;
+  }
+  nav.rail button.tab:hover:not(:disabled){background:rgba(255,255,255,0.06);color:#fff;}
+  nav.rail button.tab.active{background:rgba(255,255,255,0.09);color:#fff;border-left-color:#c9a227;font-weight:600;}
+  nav.rail button.tab:disabled{color:#5b6772;cursor:not-allowed;}
+  nav.rail button.tab .count{font-family:var(--mono);font-size:11px;background:rgba(255,255,255,0.1);padding:1px 6px;border-radius:2px;}
+  nav.rail button.tab.active .count{background:rgba(0,0,0,0.25);}
+
+  main{flex:1;min-width:0;padding:28px 36px 60px 36px;}
+  .view{display:none;}
+  .view.active{display:block;}
+
+  h1{font-family:var(--serif);font-size:24px;margin:0 0 4px 0;font-weight:600;}
+  h2{font-family:var(--serif);font-size:18px;margin:0 0 14px 0;font-weight:600;color:var(--ink-2);}
+  p.lede{color:var(--muted);font-size:13.5px;margin:0 0 22px 0;max-width:640px;line-height:1.5;}
+
+  .panel{background:var(--panel);border:1px solid var(--rule);border-radius:2px;padding:20px 22px;margin-bottom:20px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr;}}
+
+  .dropzone{border:1px dashed var(--rule);border-radius:2px;padding:22px;text-align:center;background:#fffdf9;}
+  .dropzone.filled{border-style:solid;background:#fff;}
+  .dropzone h3{margin:0 0 6px 0;font-size:14px;font-family:var(--sans);font-weight:600;}
+  .dropzone input[type=file]{margin-top:10px;font-size:12.5px;}
+  .filelist{margin-top:10px;font-size:12px;color:var(--muted);text-align:left;}
+  .filelist div{padding:2px 0;}
+  .status-line{font-size:12px;margin-top:10px;color:var(--muted);}
+  .status-line.ok{color:var(--normal);}
+  .status-line.warn{color:var(--review);}
+  .status-line.err{color:var(--issue);}
+
+  .periodchip{display:inline-block;font-family:var(--mono);font-size:11px;background:#eef0ea;border:1px solid var(--rule-soft);border-radius:2px;padding:2px 6px;margin:2px 3px 0 0;}
+
+  button.primary{
+    all:unset;cursor:pointer;background:var(--ink);color:#fff;padding:10px 18px;font-size:13.5px;
+    border-radius:2px;font-weight:600;letter-spacing:.01em;
+  }
+  button.primary:disabled{background:#aab2ba;cursor:not-allowed;}
+  button.secondary{
+    all:unset;cursor:pointer;background:transparent;color:var(--ink);border:1px solid var(--rule);
+    padding:9px 16px;font-size:13px;border-radius:2px;
+  }
+  .actions{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap;}
+
+  .settings{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-end;margin-top:4px;}
+  .settings label{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted);gap:4px;}
+  .settings input{font-family:var(--mono);font-size:13px;padding:6px 8px;border:1px solid var(--rule);border-radius:2px;width:100px;}
+
+  table.data{border-collapse:collapse;width:100%;font-size:12.5px;}
+  table.data th{
+    text-align:right;font-family:var(--sans);font-weight:600;font-size:11px;color:var(--ink-2);
+    border-bottom:1px solid var(--ink);padding:8px 10px;white-space:nowrap;
+  }
+  table.data th.acct{text-align:left;}
+  table.data td{padding:6px 10px;border-bottom:1px solid var(--rule-soft);font-family:var(--mono);text-align:right;white-space:nowrap;}
+  table.data td.acct{font-family:var(--sans);text-align:left;white-space:normal;}
+  table.data tr.total td{font-weight:700;border-top:1px solid var(--ink);}
+  table.data tr.grand td{font-weight:700;border-top:2px double var(--ink);}
+  table.data td.comment{font-family:var(--sans);text-align:left;white-space:normal;min-width:260px;}
+  table.data textarea{width:100%;min-width:240px;font-family:var(--sans);font-size:12px;border:1px solid var(--rule-soft);border-radius:2px;padding:5px;resize:vertical;min-height:34px;}
+  .neg{color:var(--issue);}
+
+  .flag{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:10px;white-space:nowrap;letter-spacing:.02em;}
+  .flag.review{background:var(--review-bg);color:var(--review);}
+  .flag.issue{background:var(--issue-bg);color:var(--issue);}
+  .flag.normal{background:var(--normal-bg);color:var(--normal);}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:22px;}
+  .card{background:var(--panel);border:1px solid var(--rule);border-radius:2px;padding:14px 16px;}
+  .card .label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;}
+  .card .value{font-family:var(--mono);font-size:20px;margin:6px 0 2px 0;}
+  .card .delta{font-family:var(--mono);font-size:12px;}
+  .card .delta.up{color:var(--normal);}
+  .card .delta.down{color:var(--issue);}
+  .card svg{margin-top:8px;display:block;}
+
+  .exc-row{border:1px solid var(--rule);border-left:4px solid var(--review);background:#fff;padding:10px 14px;margin-bottom:8px;border-radius:2px;}
+  .exc-row.issue{border-left-color:var(--issue);}
+  .exc-row .head{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:600;}
+  .exc-row .head .stmt{font-size:10.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;}
+  .exc-row .nums{font-family:var(--mono);font-size:12px;color:var(--muted);margin:4px 0;}
+  .exc-row .text{font-size:12.5px;line-height:1.4;}
+  .empty{color:var(--muted);font-size:13px;padding:30px 0;text-align:center;}
+  .badge-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;font-size:11px;font-weight:700;}
+
+  .validation-list{font-size:12.5px;line-height:1.55;margin:8px 0 0 0;padding-left:18px;}
+  .validation-list li.warn{color:var(--review);}.validation-list li.err{color:var(--issue);}
+  .critical-banner{border:2px solid var(--issue);background:var(--issue-bg);padding:12px 14px;margin:0 0 16px;font-weight:700;color:var(--issue);}
+  .review-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:18px;}
+  .review-field label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;}
+  .review-field select,.review-field textarea{width:100%;font:13px var(--sans);padding:7px;border:1px solid var(--rule);background:#fff;}
+  .review-field textarea{min-height:90px;resize:vertical;}
+  .severity{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:10px;}
+  .severity.critical{background:var(--issue-bg);color:var(--issue)}.severity.review{background:var(--review-bg);color:var(--review)}.severity.info{background:#e7edf2;color:var(--ink-2)}.severity.cleared{background:var(--normal-bg);color:var(--normal)}
+  .exc-controls{display:grid;grid-template-columns:minmax(170px,1fr) minmax(260px,2fr);gap:10px;margin-top:8px;}
+  .exc-controls select,.exc-controls textarea{width:100%;font:12px var(--sans);padding:6px;border:1px solid var(--rule-soft);}.exc-controls textarea{min-height:46px;resize:vertical;}
+  .completion{height:8px;background:#ece9df;border-radius:5px;overflow:hidden}.completion span{display:block;height:100%;background:var(--ink)}
+</style>
+</head>
+<body>
+<div id="app">
+  <nav class="rail" id="rail"></nav>
+  <main>
+    <div class="view active" id="view-upload">
+      <h1>Monthly Financial Review</h1>
+      <p class="lede">Upload the month-wise Profit &amp; Loss and Balance Sheet exports (12-month trend files, plus the newest month's file if it's separate). The tool matches accounts across periods, flags what needs a look, and drafts a comment for each one — no month is hard-coded, so this works the same way every cycle.</p>
+
+      <div class="grid2">
+        <div class="panel">
+          <div class="dropzone" id="dz-pl">
+            <h3>Profit &amp; Loss file(s)</h3>
+            <div>QBO-style month-wise P&amp;L export (.xlsx). Add more than one file if the newest month is separate from the trend file.</div>
+            <input type="file" id="file-pl" accept=".xlsx,.xls" multiple />
+            <div class="filelist" id="filelist-pl"></div>
+            <div class="status-line" id="status-pl"></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="dropzone" id="dz-bs">
+            <h3>Balance Sheet file(s)</h3>
+            <div>QBO-style month-wise Balance Sheet export (.xlsx). Same idea — add the newest month separately if needed.</div>
+            <input type="file" id="file-bs" accept=".xlsx,.xls" multiple />
+            <div class="filelist" id="filelist-bs"></div>
+            <div class="status-line" id="status-bs"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 style="margin-bottom:8px;">Review settings</h2>
+        <div class="settings">
+          <label>Materiality — $ change
+            <input type="number" id="opt-dollar" value="500" min="0" step="50" />
+          </label>
+          <label>Materiality — % change
+            <input type="number" id="opt-pct" value="15" min="0" step="1" />
+          </label>
+          <label>Historical average — months
+            <input type="number" id="opt-lookback" value="6" min="2" step="1" />
+          </label>
+          <label>BS equation tolerance
+            <input type="number" id="opt-bs-tol" value="1" min="0" step="0.01" />
+          </label>
+          <label>Sign change materiality
+            <input type="number" id="opt-sign" value="500" min="0" step="50" />
+          </label>
+          <label>Ratio / margin variance — pts
+            <input type="number" id="opt-ratio" value="5" min="0" step="0.5" />
+          </label>
+          <label>AR vs Revenue gap — pts
+            <input type="number" id="opt-ar-gap" value="20" min="0" step="1" />
+          </label>
+          <label>Stale balance tolerance — %
+            <input type="number" id="opt-stale-pct" value="3" min="0" step="0.5" />
+          </label>
+          <label>Stale balance tolerance — $
+            <input type="number" id="opt-stale-abs" value="25" min="0" step="5" />
+          </label>
+        </div>
+        <div class="actions">
+          <button class="primary" id="btn-analyze" disabled>Run review</button>
+          <button class="secondary" id="btn-clear-saved">Clear Saved Review Data</button>
+          <span class="status-line" id="status-analyze"></span>
+        </div>
+        <div class="status-line">For a full GATP monthly review, both P&amp;L and Balance Sheet must be freshly uploaded in this browser session before Run Review is enabled. Old financial statement data is never auto-restored.</div>
+      </div>
+    </div>
+
+    <div class="view" id="view-summary"></div>
+    <div class="view" id="view-pl-trend"></div>
+    <div class="view" id="view-pl-variance"></div>
+    <div class="view" id="view-bs-trend"></div>
+    <div class="view" id="view-bs-variance"></div>
+    <div class="view" id="view-account-trend"></div>
+    <div class="view" id="view-exceptions"></div>
+    <div class="view" id="view-final"></div>
+  </main>
+</div>
+
+<script>
+/* ============================== STATE ============================== */
+const state = {
+  pl:null, bs:null, files:{pl:[],bs:[]}, identities:{pl:null,bs:null},
+  opts:{dollarThreshold:500,pctThreshold:0.15,lookbackMonths:6,bsTolerance:1,signThreshold:500,ratioThreshold:0.05,arRevenueGap:0.20,stalePctTolerance:0.03,staleAbsTolerance:25},
+  analysis:null, comments:{}, statuses:{}, conclusion:'Pending Review', reviewerNotes:'', reviewPeriodKey:null, activeTab:'upload', accountTrendSelection:{statement:'PL',path:null}
+};
+const MONTHS={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+const MONTH_NAMES=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const STATUS_OPTIONS=['Open','Reviewed','Resolved','No Action Required'];
+const CONCLUSION_OPTIONS=['Pending Review','Pending Corrections','Ready to Share','Escalation Required'];
+const SUMMARY_LINE_NAMES=new Set(['gross profit','net ordinary income','net other income','net income']);
+function escapeHtml(v){return String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
+function normName(v){return String(v??'').trim().toLowerCase().replace(/&/g,' and ').replace(/[\s_\-/:]+/g,' ').replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();}
+function val(v){return (v===undefined||v===null||v==='')?null:Number(v);}
+function fmtMoney(v){if(v===null||v===undefined||!Number.isFinite(Number(v)))return 'Missing / Not Available';v=Number(v);const s=Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});return v<0?'($'+s+')':'$'+s;}
+function fmtPct(v){return v===null||v===undefined||!Number.isFinite(v)?'N/M':(v*100).toFixed(1)+'%';}
+function fmtRatio(v){return v===null||v===undefined||!Number.isFinite(v)?'Not Available':(v*100).toFixed(1)+'%';}
+function periodLabel(y,m){return MONTH_NAMES[m]+' '+y;}
+const STORAGE_KEY='gatp-monthly-financial-review-v4-settings';
+const LEGACY_STORAGE_KEYS=['gatp-monthly-financial-review-v3'];
+/*
+  Financial statement data is deliberately SESSION-ONLY.
+  Earlier versions restored complete P&L / Balance Sheet data from localStorage,
+  which could mix a newly uploaded statement with an old statement after a page
+  reload and show stale periods/amounts. Only review settings are persisted now.
+*/
+function persistState(){
+  try{localStorage.setItem(STORAGE_KEY,JSON.stringify({opts:state.opts}));}
+  catch(e){console.warn('Could not save review settings.',e);}
+}
+function clearPersistedReview(){
+  try{localStorage.removeItem(STORAGE_KEY);LEGACY_STORAGE_KEYS.forEach(k=>localStorage.removeItem(k));}catch(e){}
+}
+function restoreState(){
+  try{
+    // Remove legacy snapshots that may contain old client financial data.
+    LEGACY_STORAGE_KEYS.forEach(k=>localStorage.removeItem(k));
+    const raw=localStorage.getItem(STORAGE_KEY);if(!raw)return false;
+    const x=JSON.parse(raw);
+    if(x&&x.opts&&typeof x.opts==='object')state.opts={...state.opts,...x.opts};
+  }catch(e){console.warn('Could not restore review settings.',e);}
+  // Never restore statements, analysis, periods, comments, or statuses.
+  return false;
+}
+function rowCommentKey(statement,path){return statementReviewPeriod(statement)+'|ROW|'+statement+'|'+path.map(normName).join('||');}
+
+function validPeriodYear(y){const now=new Date().getFullYear();return Number.isInteger(y)&&y>=1990&&y<=now+3;}
+function makePeriod(y,mo){if(!validPeriodYear(y)||mo<0||mo>11)return null;return {year:y,month:mo,key:y*12+mo,label:periodLabel(y,mo)};}
+function parsePeriodLabel(raw){
+  if(raw===null||raw===undefined||raw==='')return null;
+  // With SheetJS cellDates:true, genuine Excel date cells arrive as Date objects.
+  // Do NOT treat arbitrary numeric financial values as Excel date serials.
+  if(raw instanceof Date&&!isNaN(raw))return makePeriod(raw.getFullYear(),raw.getMonth());
+  if(typeof raw==='number')return null;
+  const s=String(raw).trim();if(!s)return null;
+  let m=s.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{2,4})$/);
+  if(m){let mo=MONTHS[m[1].slice(0,3).toLowerCase()];if(mo===undefined)return null;let y=+m[3];if(y<100)y+=2000;return makePeriod(y,mo);}
+  m=s.match(/^([A-Za-z]{3,9})\.?\s+(\d{2,4})$/);
+  if(m){let mo=MONTHS[m[1].slice(0,3).toLowerCase()];if(mo===undefined)return null;let y=+m[2];if(y<100)y+=2000;return makePeriod(y,mo);}
+  m=s.match(/^([A-Za-z]{3,9})\.?\s+\d{1,2}\s*-\s*([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{2,4})$/);
+  if(m){let mo=MONTHS[m[2].slice(0,3).toLowerCase()];if(mo===undefined)return null;let y=+m[4];if(y<100)y+=2000;return makePeriod(y,mo);}
+  m=s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})\s*-\s*(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})$/);
+  if(m){let y=+m[6];if(y<100)y+=2000;return makePeriod(y,+m[4]-1);}
+  m=s.match(/^([A-Za-z]{3,9})\.?\s+(?:'?(\d{2})|(\d{4}))\s+Actual$/i);
+  if(m){let mo=MONTHS[m[1].slice(0,3).toLowerCase()];if(mo===undefined)return null;let y=+(m[2]||m[3]);if(y<100)y+=2000;return makePeriod(y,mo);}
+  m=s.match(/^([A-Za-z]{3,9})\.?\s+'(\d{2})$/);
+  if(m){let mo=MONTHS[m[1].slice(0,3).toLowerCase()];if(mo===undefined)return null;return makePeriod(2000+(+m[2]),mo);}
+  m=s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})$/);
+  if(m){let y=+m[3];if(y<100)y+=2000;return makePeriod(y,+m[1]-1);}
+  return null;
+}
+function headerScore(row){let periods=0;for(const c of row||[])if(parsePeriodLabel(c))periods++;return periods;}
+function detectHeaderRow(aoa){let best=null,fallback=null;for(let i=0;i<Math.min(30,aoa.length);i++){const row=aoa[i]||[],score=headerScore(row);if(score>=2&&(!best||score>best.score))best={row:i,score};if(score===1&&!fallback){const periodCol=row.findIndex(c=>!!parsePeriodLabel(c));let evidence=0;for(let r=i+1;r<Math.min(i+8,aoa.length);r++){const rr=aoa[r]||[];const hasLabel=rr.slice(0,Math.max(0,periodCol)).some(v=>v!==null&&v!==undefined&&String(v).trim()!=='');const raw=rr[periodCol];const hasNumeric=typeof raw==='number'||(raw!==null&&raw!==undefined&&String(raw).trim()!==''&&!isNaN(Number(String(raw).replace(/[$,()]/g,''))));if(hasLabel&&hasNumeric)evidence++;}if(evidence>=2)fallback={row:i,score:1};}}return best||fallback;}
+function isTotalRow(name){const n=normName(name);return /^total\b/.test(n)||SUMMARY_LINE_NAMES.has(n)||['gross profit','net income'].includes(n);}
+function detectReportIdentity(aoa,headerRow){
+  const stop=Math.max(0,Math.min(headerRow,12));
+  const reject=/^(profit\s*&?\s*loss|profit and loss|balance sheet|statement of|comparative|accrual basis|cash basis|report period|for the period|as of|from |to )/i;
+  for(let r=0;r<stop;r++){
+    const row=aoa[r]||[];
+    for(const cell of row){
+      if(cell===null||cell===undefined)continue;
+      const text=String(cell).trim();
+      if(text.length<2||text.length>120)continue;
+      if(parsePeriodLabel(text)||reject.test(text))continue;
+      if(/^\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}/.test(text))continue;
+      if(/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(uary|ruary|ch|il|e|y|ust|tember|ober|ember|ember)?\b/i.test(text)&&/\d{2,4}/.test(text))continue;
+      return text;
+    }
+  }
+  return null;
+}
+function leadingIndent(cell){if(cell===null||cell===undefined)return 0;const s=String(cell);const ws=(s.match(/^[\s\u00A0]*/)||[''])[0].replace(/\u00A0/g,' ');return Math.floor(ws.replace(/\t/g,'    ').length/2);}
+function parseSheet(aoa){
+  if(!aoa||!aoa.length)return {periods:[],items:[],validation:['Worksheet is empty.']};
+  const hd=detectHeaderRow(aoa);if(!hd)return {periods:[],items:[],validation:['Could not reliably detect a financial-period header in the first 30 worksheet rows.']};
+  const header=aoa[hd.row]||[], periodCols=[]; header.forEach((c,i)=>{const p=parsePeriodLabel(c);if(p)periodCols.push({col:i,period:p});});
+  const minCol=Math.min(...periodCols.map(x=>x.col)); const stack={},items=[]; let badNumeric=0;
+  for(let r=hd.row+1;r<aoa.length;r++){
+    const row=aoa[r]||[], pre=row.slice(0,minCol); let name=null,depth=null,sourceCol=null;
+    for(let i=0;i<pre.length;i++){const v=pre[i];if(v!==null&&v!==undefined&&String(v).trim()!==''){name=String(v).trim();sourceCol=i;depth=i;}}
+    if(name===null)continue;
+    const indent=leadingIndent(pre[sourceCol]); depth=(depth||0)+indent;
+    Object.keys(stack).forEach(k=>{if(+k>=depth)delete stack[k];});
+    const parentPath=Object.keys(stack).map(Number).sort((a,b)=>a-b).map(k=>stack[k]);
+    const path=parentPath.concat([name]); const total=isTotalRow(name); if(!total)stack[depth]=name;
+    const byPeriod={}; let hasValue=false;
+    for(const pc of periodCols){const raw=row[pc.col];if(raw===null||raw===undefined||String(raw).trim()===''){byPeriod[pc.period.key]=null;continue;}let n=raw;if(typeof n!=='number'){let t=String(raw).trim().replace(/[$,]/g,'');if(/^\(.*\)$/.test(t))t='-'+t.slice(1,-1);n=Number(t);}if(Number.isFinite(n)){byPeriod[pc.period.key]=n;hasValue=true;}else{byPeriod[pc.period.key]=null;badNumeric++;}}
+    if(hasValue)items.push({path,name,depth,isTotal:total,byPeriod,sourceRow:r+1});
+  }
+  const pm={};periodCols.forEach(x=>pm[x.period.key]=x.period);
+  const periods=Object.values(pm).sort((a,b)=>a.key-b.key);
+  const validation=[];if(badNumeric)validation.push(`${badNumeric} non-numeric financial value(s) were ignored as unavailable.`);
+  return {periods,items,validation,headerRow:hd.row+1,identity:detectReportIdentity(aoa,hd.row)};
+}
+function mergeStatement(results){
+  const periodMap={},accountMap={},order=[],validation=[],duplicates=[],conflicts=[],identityMap=new Map();
+  results.forEach((fr,fi)=>{fr.validation?.forEach(v=>validation.push(v));if(fr.identity){const k=normName(fr.identity);if(k&&!identityMap.has(k))identityMap.set(k,fr.identity);}fr.periods.forEach(p=>{if(periodMap[p.key])duplicates.push(p.label);periodMap[p.key]=p;});fr.items.forEach(it=>{const key=it.path.map(normName).join('||');if(!accountMap[key]){accountMap[key]={path:it.path,name:it.name,depth:it.depth,isTotal:it.isTotal,byPeriod:{}};order.push(key);}for(const [pk,v] of Object.entries(it.byPeriod)){const existing=accountMap[key].byPeriod[pk];if(v!==null&&existing!==undefined&&existing!==null&&Math.abs(existing-v)>0.005){conflicts.push({period:periodMap[pk]?.label||pk,account:it.path.join(' > '),previous:existing,replacement:v});}if(v!==null)accountMap[key].byPeriod[pk]=v;else if(!(pk in accountMap[key].byPeriod))accountMap[key].byPeriod[pk]=null;}});});
+  const periods=Object.values(periodMap).sort((a,b)=>a.key-b.key),accounts=order.map(k=>accountMap[k]);
+  if(conflicts.length)validation.push(`Conflicting duplicate-period values detected in ${conflicts.length} account-period cell(s). Review the uploaded files; later values are shown provisionally but the conflict remains a validation error.`);
+  if(identityMap.size>1)validation.push(`Conflicting company/entity names were detected across the uploaded files: ${[...identityMap.values()].join(' | ')}.`);
+  return {periods,accounts,validation,duplicates:[...new Set(duplicates)],conflicts,identity:identityMap.size===1?[...identityMap.values()][0]:null,identityConflict:identityMap.size>1};
+}
+async function readBestSheet(file){
+  const buf=await file.arrayBuffer();
+  const wb=XLSX.read(buf,{type:'array',cellDates:true,cellStyles:true});
+  const candidates=[];
+  for(const sheetName of wb.SheetNames){
+    const ws=wb.Sheets[sheetName];
+    if(!ws||!ws['!ref'])continue;
+    const aoa=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:true});
+    // Where SheetJS exposes Excel alignment indentation, preserve it as leading spaces
+    // so hierarchy parsing has stronger evidence than column position alone.
+    try{const range=XLSX.utils.decode_range(ws['!ref']);for(let r=range.s.r;r<=range.e.r;r++){for(let c=range.s.c;c<=range.e.c;c++){const cell=ws[XLSX.utils.encode_cell({r,c})];const ind=cell?.s?.alignment?.indent;if(ind&&typeof aoa[r]?.[c]==='string')aoa[r][c]=' '.repeat(Number(ind)*2)+aoa[r][c];}}}catch(e){}
+    const parsed=parseSheet(aoa);
+    const score=(parsed.periods?.length||0)*100+(parsed.items?.length||0);
+    candidates.push({sheetName,parsed,score});
+  }
+  if(!candidates.length)return {periods:[],items:[],validation:['Workbook contains no readable worksheets.']};
+  candidates.sort((a,b)=>b.score-a.score);
+  const best=candidates[0];
+  best.parsed.validation=best.parsed.validation||[];
+  best.parsed.validation.push(`Worksheet selected: ${best.sheetName}.`);
+  if(candidates.length>1&&candidates[1].score===best.score&&best.score>0)best.parsed.validation.push(`Multiple worksheets scored equally; ${best.sheetName} was selected. Confirm the correct report tab.`);
+  best.parsed.sheetName=best.sheetName;
+  return best.parsed;
+}
+function getAccountValue(a,key){return !a||!Object.prototype.hasOwnProperty.call(a.byPeriod,key)?null:a.byPeriod[key];}
+function pctChange(cur,pr){return cur===null||pr===null||pr===0?null:(cur-pr)/Math.abs(pr);}
+function computeVariance(data,opts){if(!data||data.periods.length<2)return null;const current=data.periods.at(-1),prior=data.periods.at(-2),history=data.periods.slice(0,-1);const rows=data.accounts.filter(a=>!a.isTotal).map(a=>{const cur=getAccountValue(a,current.key),pr=getAccountValue(a,prior.key),d=cur===null||pr===null?null:cur-pr,p=pctChange(cur,pr);const look=history.slice(-opts.lookbackMonths),vals=look.map(x=>getAccountValue(a,x.key)).filter(v=>v!==null);const avg=vals.length?vals.reduce((s,v)=>s+v,0)/vals.length:null;return {account:a,current:cur,prior:pr,dollarChg:d,pctChg:p,histAvg:avg,histCount:vals.length};});return {current,prior,history,rows,periods:data.periods};}
+function normalizedPath(a){return normName(a.path.join(' '));}
+function matchesAny(a,patterns){const n=normName(a.name),p=normalizedPath(a);return patterns.some(x=>{const q=normName(x);return n===q||p.endsWith(' '+q)||p===q;});}
+function findSummary(accounts,patterns,excludePatterns=[]){const excluded=(a)=>excludePatterns.some(x=>matchesAny(a,[x]));for(const pattern of patterns){const matches=accounts.filter(a=>a.isTotal&&!excluded(a)&&matchesAny(a,[pattern]));if(matches.length===1)return matches[0];if(matches.length>1)return matches.sort((a,b)=>a.depth-b.depth)[0];}for(const pattern of patterns){const matches=accounts.filter(a=>!excluded(a)&&matchesAny(a,[pattern]));if(matches.length===1)return matches[0];if(matches.length>1)return matches.sort((a,b)=>(b.isTotal-a.isTotal)||(a.depth-b.depth))[0];}return null;}
+const PL_METRICS=[
+ {key:'revenue',label:'Total Revenue',patterns:['Total Income','Total Revenue','Total Sales'],excludePatterns:['Net Income','Net Other Income','Operating Income','Net Operating Income','Gross Profit','Other Income','Total Other Income']},
+ {key:'cogs',label:'Total COGS',patterns:['Total COGS','Total Cost of Goods Sold','Cost of Goods Sold']},
+ {key:'gp',label:'Gross Profit',patterns:['Gross Profit']},
+ {key:'opex',label:'Operating Expenses',patterns:['Total Expenses','Total Expense','Total Operating Expenses']},
+ {key:'ni',label:'Net Income',patterns:['Net Income']}
+];
+const BS_METRICS=[
+ {key:'cash',label:'Cash / Bank',patterns:['Total Checking/Savings','Total Bank Accounts','Cash and Cash Equivalents','Checking/Savings']},
+ {key:'ar',label:'Accounts Receivable',patterns:['Total Accounts Receivable','Accounts Receivable','A/R']},
+ {key:'ap',label:'Accounts Payable',patterns:['Total Accounts Payable','Accounts Payable','A/P']},
+ {key:'cc',label:'Credit Cards',patterns:['Total Credit Cards','Credit Cards']},
+ {key:'assets',label:'Total Assets',patterns:['Total Assets']},
+ {key:'liab',label:'Total Liabilities',patterns:['Total Liabilities']},
+ {key:'equity',label:'Total Equity',patterns:['Total Equity']}
+];
+function metricAccount(data,m){return data?findSummary(data.accounts,m.patterns,m.excludePatterns||[]):null;}
+function metricValue(data,m,key){return getAccountValue(metricAccount(data,m),key);}
+function metricSeries(data,m){const a=metricAccount(data,m);return {acct:a,series:data&&a?data.periods.map(p=>({period:p,value:getAccountValue(a,p.key)})):[]};}
+function classificationPath(a){const generic=new Set(['ordinary income expense','other income expense','other income and expense','income expense','profit and loss','profit loss','p and l','pl']);return (a.path||[]).map(normName).filter(x=>x&&!generic.has(x)).join(' ');}
+function accountKind(a,statement){const p=classificationPath(a),n=normName(a.name);if(/checking|savings|bank account|cash and cash/.test(p))return 'bank';if(/accounts receivable|\ba r\b/.test(p))return 'ar';if(/accounts payable|\ba p\b/.test(p))return 'ap';if(/credit card/.test(p))return 'cc';if(/payroll liabilit/.test(p))return 'payroll_liab';if(/sales tax/.test(p))return 'sales_tax';if(/loan|note payable/.test(p))return 'loan';if(/due to|due from|intercompany/.test(p))return 'intercompany';if(/fixed asset|equipment|furniture|vehicle|leasehold/.test(p)&&!/depreciation/.test(p))return 'fixed_asset';if(/accumulated depreciation/.test(p))return 'accum_depr';if(/equity|distribution|shareholder|member draw|retained earnings/.test(p))return 'equity';if(statement==='PL'){if(/cost of goods sold|\bcogs\b|expense|cost|payroll|rent|fee/.test(p)||/cost of goods sold|\bcogs\b|expense|cost|payroll|rent|fee/.test(n))return 'expense';if(!/net income|net other income|operating income|net operating income|gross profit/.test(n)&&(/income|revenue|sales/.test(n)||/\b(income|revenue|sales)\b/.test(p)))return 'revenue';}return 'other';}
+function statementReviewPeriod(statement){const data=statement==='PL'?state.pl:state.bs;const p=data?.periods?.at(-1);return p?`${MONTH_NAMES[p.month]}-${p.year}`:'Unknown-Period';}
+function makeException(statement,r,severity,rule,finding,threshold){const id=statementReviewPeriod(statement)+'|'+statement+'|'+r.account.path.map(normName).join('||')+'|'+rule;return {id,statement,path:r.account.path,name:r.account.name,prior:r.prior,current:r.current,dollarChg:r.dollarChg,pctChg:r.pctChg,severity,rule,finding,threshold,status:state.statuses[id]||'Open',reviewerComment:state.comments[id]||''};}
+function addRuleException(out,e){if(!out.some(x=>x.id===e.id))out.push(e);}
+function evaluateRow(r,statement,opts,out){if(r.current===null&&r.prior===null)return;const kind=accountKind(r.account,statement),absD=r.dollarChg===null?null:Math.abs(r.dollarChg),material=absD!==null&&absD>=opts.dollarThreshold;const p=normalizedPath(r.account);
+  if(r.current!==null&&r.prior!==null&&r.current*r.prior<0&&absD>=opts.signThreshold){if(kind==='bank'&&r.prior>0&&r.current<0){/* Positive-to-negative bank movement is handled only by negative-bank below to avoid duplicate exceptions. */}else{let signSeverity='review',signThreshold=opts.signThreshold,signText=`Balance changed sign from ${fmtMoney(r.prior)} to ${fmtMoney(r.current)}. Confirm the underlying activity and classification.`;if(kind==='bank'&&r.prior<0&&r.current>0){signSeverity='review';signText=`Bank balance changed from negative ${fmtMoney(r.prior)} to positive ${fmtMoney(r.current)}. Review the activity that cleared the negative balance.`;}addRuleException(out,makeException(statement,r,signSeverity,'material-sign-change',signText,signThreshold));}}
+  if(r.prior===0&&r.current!==null&&r.current!==0&&Math.abs(r.current)>=opts.dollarThreshold)addRuleException(out,makeException(statement,r,'review','new-from-zero',`New material balance/activity of ${fmtMoney(r.current)} with a prior-period source value of $0.00. Review supporting transactions and classification.`,opts.dollarThreshold));
+  else if(r.prior!==null&&r.current!==null&&r.prior!==0&&r.current===0&&Math.abs(r.prior)>=opts.dollarThreshold)addRuleException(out,makeException(statement,r,'review','dropped-to-zero',`Balance/activity moved from ${fmtMoney(r.prior)} to an actual source value of $0.00. Confirm whether the change is expected.`,opts.dollarThreshold));
+  else if(material&&r.pctChg!==null&&Math.abs(r.pctChg)>=opts.pctThreshold)addRuleException(out,makeException(statement,r,'review','material-variance',`${r.account.name} moved from ${fmtMoney(r.prior)} to ${fmtMoney(r.current)} (${r.dollarChg>=0?'+':''}${fmtMoney(r.dollarChg)}, ${fmtPct(r.pctChg)}). This exceeds the configured materiality threshold. Review supporting transactions and classification.`,`$${opts.dollarThreshold} and ${(opts.pctThreshold*100).toFixed(1)}%`));
+  if(statement==='BS'&&r.current!==null){if(kind==='bank'&&r.current<0){const bankSeverity=Math.abs(r.current)>=opts.dollarThreshold?'critical':'review';addRuleException(out,makeException(statement,r,bankSeverity,'negative-bank',`Negative bank balance of ${fmtMoney(r.current)}. ${bankSeverity==='critical'?'Balance exceeds the materiality threshold and requires resolution before sharing.':'Balance is below the materiality threshold; review for overdraft, timing, or missing activity.'}`,opts.dollarThreshold));}if(kind==='ar'&&r.current<0)addRuleException(out,makeException(statement,r,'review','negative-ar',`Accounts Receivable has a negative balance of ${fmtMoney(r.current)}. Confirm customer credits, unapplied receipts, and classification.`,0));if(kind==='ap'&&r.current<0)addRuleException(out,makeException(statement,r,'review','negative-ap',`Accounts Payable has a negative balance of ${fmtMoney(r.current)}. Confirm vendor credits, prepayments, and classification.`,0));if(kind==='cc'&&r.current<0)addRuleException(out,makeException(statement,r,'review','negative-credit-card',`Credit-card liability is negative at ${fmtMoney(r.current)}. Confirm payments, credits, and account mapping.`,0));if(/opening balance equity/.test(p)&&Math.abs(r.current)>=opts.dollarThreshold)addRuleException(out,makeException(statement,r,'review','opening-balance-equity',`Opening Balance Equity has a non-zero balance of ${fmtMoney(r.current)}. Confirm whether setup entries remain uncleared.`,opts.dollarThreshold));if(/uncategorized asset|uncategorised asset/.test(p))addRuleException(out,makeException(statement,r,'review','uncategorized-asset',`Uncategorized Asset has a balance of ${fmtMoney(r.current)}. Confirm supporting transactions and classification.`,0));if(/uncategorized liability|uncategorised liability/.test(p))addRuleException(out,makeException(statement,r,'review','uncategorized-liability',`Uncategorized Liability has a balance of ${fmtMoney(r.current)}. Confirm supporting transactions and classification.`,0));if(/suspense|ask my accountant/.test(p)&&Math.abs(r.current)>=opts.dollarThreshold)addRuleException(out,makeException(statement,r,'review','suspense-account',`${r.account.name} has a material balance of ${fmtMoney(r.current)}. Confirm disposition before reporting.`,opts.dollarThreshold));if(/clearing|undeposited funds/.test(p)&&Math.abs(r.current)>=opts.dollarThreshold)addRuleException(out,makeException(statement,r,'review','clearing-balance',`${r.account.name} has a material remaining balance of ${fmtMoney(r.current)}. Confirm whether it should clear in the normal process.`,opts.dollarThreshold));if(['payroll_liab','sales_tax','loan','intercompany','fixed_asset','accum_depr','equity'].includes(kind)&&material)addRuleException(out,makeException(statement,r,'info',kind+'-movement',`${r.account.name} moved by ${r.dollarChg>=0?'+':''}${fmtMoney(r.dollarChg)}. Confirm supporting transactions where applicable.`,opts.dollarThreshold));}
+  if(statement==='PL'&&r.current!==null){if(/uncategorized expense|uncategorised expense|uncategorized income|uncategorised income|ask my accountant|suspense|clearing/.test(p)&&Math.abs(r.current)>=opts.dollarThreshold)addRuleException(out,makeException(statement,r,'review','uncategorized-pl',`${r.account.name} has material activity of ${fmtMoney(r.current)}. Confirm supporting transactions and classification.`,opts.dollarThreshold));if(kind==='expense'&&r.current<0&&Math.abs(r.current)>=opts.dollarThreshold)addRuleException(out,makeException(statement,r,'review','negative-expense',`${r.account.name} is negative at ${fmtMoney(r.current)}. Confirm refunds, credits, reversals, and classification.`,opts.dollarThreshold));if(kind==='revenue'&&r.current<0&&Math.abs(r.current)>=opts.dollarThreshold)addRuleException(out,makeException(statement,r,'review','negative-revenue',`${r.account.name} is negative at ${fmtMoney(r.current)}. Confirm refunds, reversals, and revenue classification.`,opts.dollarThreshold));}
+}
+function ratio(n,d){return n===null||d===null||d===0?null:n/d;}
+function avgAvailable(arr){const v=arr.filter(x=>x!==null&&Number.isFinite(x));return v.length?v.reduce((s,x)=>s+x,0)/v.length:null;}
+function computeRatios(){const out={};if(!state.pl||state.pl.periods.length<2)return out;const cur=state.pl.periods.at(-1),pr=state.pl.periods.at(-2),hist=state.pl.periods.slice(0,-1).slice(-state.opts.lookbackMonths);const rev=PL_METRICS[0],cogs=PL_METRICS[1],gp=PL_METRICS[2],opex=PL_METRICS[3],ni=PL_METRICS[4];
+  const calc=(numMetric,denMetric)=>({current:ratio(metricValue(state.pl,numMetric,cur.key),metricValue(state.pl,denMetric,cur.key)),prior:ratio(metricValue(state.pl,numMetric,pr.key),metricValue(state.pl,denMetric,pr.key)),historical:avgAvailable(hist.map(p=>ratio(metricValue(state.pl,numMetric,p.key),metricValue(state.pl,denMetric,p.key))))});
+  out.grossMargin=calc(gp,rev);out.netMargin=calc(ni,rev);out.cogsPct=calc(cogs,rev);out.opexPct=calc(opex,rev);
+  const payrollAccts=state.pl.accounts.filter(a=>!a.isTotal&&/payroll|salary|salaries|wages/.test(normalizedPath(a)));const sum=(p)=>{const vals=payrollAccts.map(a=>getAccountValue(a,p.key)).filter(v=>v!==null);return vals.length?vals.reduce((a,b)=>a+b,0):null;};const has=payrollAccts.length>0;out.payrollPct=has?{current:ratio(sum(cur),metricValue(state.pl,rev,cur.key)),prior:ratio(sum(pr),metricValue(state.pl,rev,pr.key)),historical:avgAvailable(hist.map(p=>ratio(sum(p),metricValue(state.pl,rev,p.key))))}:{current:null,prior:null,historical:null};
+  for(const k of Object.keys(out)){out[k].change=out[k].current===null||out[k].prior===null?null:out[k].current-out[k].prior;}
+  if(state.bs&&state.bs.periods.at(-1).key===cur.key){const ar=BS_METRICS.find(x=>x.key==='ar');out.arToRevenue={current:ratio(metricValue(state.bs,ar,cur.key),metricValue(state.pl,rev,cur.key)),prior:ratio(metricValue(state.bs,ar,pr.key),metricValue(state.pl,rev,pr.key)),historical:null};out.arToRevenue.change=out.arToRevenue.current===null||out.arToRevenue.prior===null?null:out.arToRevenue.current-out.arToRevenue.prior;}
+  return out;
+}
+function validatePeriods(data,label){const msgs=[];if(!data)return msgs;if(data.periods.length<2)msgs.push({level:'warn',text:`${label}: fewer than 2 periods are available for variance review.`});for(let i=1;i<data.periods.length;i++){if(data.periods[i].key<=data.periods[i-1].key)msgs.push({level:'err',text:`${label}: periods are not in chronological order.`});if(data.periods[i].key-data.periods[i-1].key>1){for(let k=data.periods[i-1].key+1;k<data.periods[i].key;k++){const y=Math.floor(k/12),m=k%12;msgs.push({level:'warn',text:`${label}: ${periodLabel(y,m)} is missing from the trend.`});}}}data.duplicates?.forEach(p=>msgs.push({level:'warn',text:`${label}: duplicate period detected (${p}).` }));if(data.conflicts?.length)msgs.push({level:'err',text:`${label}: ${data.conflicts.length} conflicting value(s) exist across duplicate periods. Resolve the source-file conflict before sharing.`});data.validation?.forEach(v=>msgs.push({level:(v.startsWith('Conflicting duplicate-period')||v.startsWith('Conflicting company/entity'))?'err':'warn',text:`${label}: ${v}`}));return msgs;}
+function bsEquationCheck(){if(!state.bs||!state.bs.periods.length)return {status:'unavailable',difference:null,text:'Balance Sheet equation could not be validated.'};const p=state.bs.periods.at(-1);const A=metricValue(state.bs,BS_METRICS.find(x=>x.key==='assets'),p.key),L=metricValue(state.bs,BS_METRICS.find(x=>x.key==='liab'),p.key),E=metricValue(state.bs,BS_METRICS.find(x=>x.key==='equity'),p.key);if([A,L,E].some(x=>x===null))return {status:'unavailable',difference:null,text:'Balance Sheet equation could not be validated because one or more required totals were not identified.'};const d=A-(L+E);return Math.abs(d)<=state.opts.bsTolerance?{status:'ok',difference:d,text:`Balance Sheet equation validated within ${fmtMoney(state.opts.bsTolerance)} tolerance.`}:{status:'critical',difference:d,text:`Balance Sheet is out of balance by ${fmtMoney(d)}.`};}
+function runAnalysis(){const newReviewPeriod=`PL:${state.pl?.periods?.at(-1)?.key??'NA'}|BS:${state.bs?.periods?.at(-1)?.key??'NA'}`;if(state.reviewPeriodKey!==null&&newReviewPeriod!==state.reviewPeriodKey){state.comments={};state.statuses={};state.conclusion='Pending Review';state.reviewerNotes='';}state.reviewPeriodKey=newReviewPeriod;const plVar=computeVariance(state.pl,state.opts),bsVar=computeVariance(state.bs,state.opts),exceptions=[];plVar?.rows.forEach(r=>evaluateRow(r,'PL',state.opts,exceptions));bsVar?.rows.forEach(r=>evaluateRow(r,'BS',state.opts,exceptions));const ratios=computeRatios();
+  for(const [key,label] of [['grossMargin','Gross margin'],['netMargin','Net profit margin']]){const q=ratios[key];if(q&&q.change!==null&&Math.abs(q.change)>=state.opts.ratioThreshold){const fake={account:{path:['Ratio Analysis',label],name:label},prior:q.prior,current:q.current,dollarChg:q.change,pctChg:null};addRuleException(exceptions,makeException('PL',fake,'review',key+'-variance',`${label} moved from ${fmtRatio(q.prior)} to ${fmtRatio(q.current)}, a ${(q.change*100).toFixed(1)} percentage-point change. Review revenue completeness and related classifications.`,`${(state.opts.ratioThreshold*100).toFixed(1)} pts`));}}
+  // AR vs Revenue growth cross-check (only when comparable and non-zero bases exist)
+  if(plVar&&bsVar&&plVar.current.key===bsVar.current.key&&plVar.prior.key===bsVar.prior.key){const revM=PL_METRICS.find(x=>x.key==='revenue'),arM=BS_METRICS.find(x=>x.key==='ar');const rc=metricValue(state.pl,revM,plVar.current.key),rp=metricValue(state.pl,revM,plVar.prior.key),ac=metricValue(state.bs,arM,bsVar.current.key),ap=metricValue(state.bs,arM,bsVar.prior.key);if([rc,rp,ac,ap].every(v=>v!==null)&&rp!==0&&ap!==0){const rg=(rc-rp)/Math.abs(rp),ag=(ac-ap)/Math.abs(ap),diff=ag-rg;if(Math.abs(ac-ap)>=state.opts.dollarThreshold&&diff>=state.opts.arRevenueGap){const fake={account:{path:['Cross-check','Accounts Receivable vs Revenue'],name:'AR vs Revenue Growth'},prior:ap,current:ac,dollarChg:ac-ap,pctChg:ag};addRuleException(exceptions,makeException('BS',fake,'review','ar-vs-revenue-growth',`Accounts Receivable ${ag>=0?'increased':'changed'} ${fmtPct(ag)} while Revenue ${rg>=0?'increased':'changed'} ${fmtPct(rg)}. Review collections, outstanding invoices, unapplied receipts, and revenue/AR completeness.`,`${(state.opts.arRevenueGap*100).toFixed(1)} pts and ${fmtMoney(state.opts.dollarThreshold)}`));}}}
+  // Stale temporary-balance detection: 3+ consecutive months, nearly unchanged, material balance.
+  if(state.bs&&state.bs.periods.length>=3){const temp=/suspense|clearing|undeposited funds|payroll liabilit|sales tax payable|sales tax|intercompany|due to|due from|ask my accountant/;for(const a of state.bs.accounts.filter(x=>!x.isTotal&&temp.test(normalizedPath(x)))){const vals=state.bs.periods.map(p=>({p,v:getAccountValue(a,p.key)}));let run=[];for(const item of vals){if(item.v===null||Math.abs(item.v)<state.opts.dollarThreshold){run=[];continue;}if(!run.length){run=[item];continue;}const base=run[0].v,tol=Math.max(state.opts.staleAbsTolerance,Math.abs(base)*state.opts.stalePctTolerance);if(Math.abs(item.v-base)<=tol)run.push(item);else run=[item];}if(run.length>=3){const cur=run.at(-1),prior=run.at(-2),fake={account:a,prior:prior.v,current:cur.v,dollarChg:cur.v-prior.v,pctChg:pctChange(cur.v,prior.v)};addRuleException(exceptions,makeException('BS',fake,'review','stale-balance',`${a.name} has remained approximately ${fmtMoney(cur.v)} for ${run.length} consecutive months. Review whether this balance is stale or requires clearing/reconciliation.`,`3 months; ${(state.opts.stalePctTolerance*100).toFixed(1)}% / ${fmtMoney(state.opts.staleAbsTolerance)} tolerance; ${fmtMoney(state.opts.dollarThreshold)} materiality`));}}}
+  const bsEq=bsEquationCheck();if(bsEq.status==='critical'){const fake={account:{path:['Validation','Balance Sheet Equation'],name:'Balance Sheet Equation'},prior:null,current:bsEq.difference,dollarChg:bsEq.difference,pctChg:null};addRuleException(exceptions,makeException('BS',fake,'critical','balance-sheet-equation',bsEq.text,state.opts.bsTolerance));}
+  const validation=[...validatePeriods(state.pl,'P&L'),...validatePeriods(state.bs,'Balance Sheet')];if(state.pl&&state.bs&&state.pl.periods.length&&state.bs.periods.length&&state.pl.periods.at(-1).key!==state.bs.periods.at(-1).key)validation.push({level:'err',text:`P&L latest period is ${state.pl.periods.at(-1).label} while Balance Sheet latest period is ${state.bs.periods.at(-1).label}. Confirm files before continuing.`});const plId=state.pl?.identity||null,bsId=state.bs?.identity||null;state.identities={pl:plId,bs:bsId};if(plId&&bsId&&normName(plId)!==normName(bsId))validation.push({level:'err',text:`Client/entity mismatch: P&L appears to be for “${plId}” while Balance Sheet appears to be for “${bsId}”. Confirm both reports belong to the same entity.`});else if(!plId||!bsId)validation.push({level:'warn',text:'Client/entity identity could not be validated from both report headers. Confirm the P&L and Balance Sheet belong to the same client/entity.'});else validation.push({level:'info',text:`Client/entity identity matched: ${plId}.`});const revenueAcct=metricAccount(state.pl,PL_METRICS.find(x=>x.key==='revenue')),netIncomeAcct=metricAccount(state.pl,PL_METRICS.find(x=>x.key==='ni'));if(revenueAcct&&netIncomeAcct&&revenueAcct.path.map(normName).join('||')===netIncomeAcct.path.map(normName).join('||'))validation.push({level:'err',text:'Revenue and Net Income resolved to the same account. Revenue mapping is invalid; confirm the P&L total-row labels before continuing.'});if(bsEq.status==='unavailable')validation.push({level:'warn',text:bsEq.text});
+  exceptions.forEach(e=>{e.status=state.statuses[e.id]||'Open';e.reviewerComment=state.comments[e.id]||'';});const severityOrder={critical:0,review:1,info:2,cleared:3};exceptions.sort((a,b)=>(severityOrder[a.severity]-severityOrder[b.severity])||(Math.abs(b.dollarChg||0)-Math.abs(a.dollarChg||0)));state.analysis={pl:plVar,bs:bsVar,exceptions,ratios,validation,bsEq};persistState();}
+function severityFor(e){return ['Reviewed','Resolved','No Action Required'].includes(e.status)?'cleared':e.severity;}
+function completion(){const e=state.analysis?.exceptions||[];if(!e.length)return 100;return Math.round(100*e.filter(x=>x.status!=='Open').length/e.length);}function completionText(){const e=state.analysis?.exceptions||[];return e.length?`Review Completion: ${completion()}%`:'Review Completion: 100% — No exceptions identified';}
+const TABS=[{id:'upload',label:'Upload',always:true},{id:'summary',label:'Summary',needs:'any'},{id:'pl-trend',label:'P&L Trend',needs:'pl'},{id:'pl-variance',label:'P&L Review',needs:'pl'},{id:'bs-trend',label:'Balance Sheet Trend',needs:'bs'},{id:'bs-variance',label:'Balance Sheet Review',needs:'bs'},{id:'account-trend',label:'Account Trend',needs:'any'},{id:'exceptions',label:'Exceptions',needs:'any'},{id:'final',label:'Final Review',needs:'any'}];
+function renderRail(){const rail=document.getElementById('rail');const excCount=state.analysis?.exceptions.filter(e=>e.status==='Open').length||0;let h='<div class="brand">Monthly Financial<br/>Review<small>Bookkeeping review workbench · Fixed v4</small></div>';for(const t of TABS){const av=t.always||!!(state.analysis&&((t.needs==='pl'&&state.pl)||(t.needs==='bs'&&state.bs)||(t.needs==='any')));h+=`<button class="tab ${state.activeTab===t.id?'active':''}" data-tab="${t.id}" ${av?'':'disabled'}>${escapeHtml(t.label)}${t.id==='exceptions'&&excCount?`<span class="count">${excCount}</span>`:''}</button>`;}rail.innerHTML=h;rail.querySelectorAll('.tab').forEach(b=>b.onclick=()=>!b.disabled&&switchTab(b.dataset.tab));}
+function switchTab(id){state.activeTab=id;document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));const map={upload:'view-upload',summary:'view-summary','pl-trend':'view-pl-trend','pl-variance':'view-pl-variance','bs-trend':'view-bs-trend','bs-variance':'view-bs-variance','account-trend':'view-account-trend',exceptions:'view-exceptions',final:'view-final'};document.getElementById(map[id]).classList.add('active');renderRail();if(id==='summary')renderSummary();if(id==='pl-trend')renderTrend('pl');if(id==='pl-variance')renderVariance('pl');if(id==='bs-trend')renderTrend('bs');if(id==='bs-variance')renderVariance('bs');if(id==='account-trend')renderAccountTrend();if(id==='exceptions')renderExceptions();if(id==='final')renderFinal();}
+function sparkline(series,w,h){const good=series.filter(s=>s.value!==null);if(good.length<2)return '';const vals=good.map(s=>s.value),min=Math.min(...vals),max=Math.max(...vals),range=max-min||1;const pts=series.map((s,i)=>s.value===null?null:`${(i/(series.length-1)*w).toFixed(1)},${(h-(s.value-min)/range*h).toFixed(1)}`).filter(Boolean);return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="#2a3d4f" stroke-width="1.6" points="${pts.join(' ')}"/></svg>`;}
+function movement(cur,pr){if(cur===null||pr===null)return 'Not Available';const d=cur-pr,p=pctChange(cur,pr);return `${d>0?'↑ Increase':d<0?'↓ Decrease':'No change'} ${d!==0?fmtMoney(Math.abs(d)):''}${p===null&&d!==0?' (N/M)':p!==null?' ('+fmtPct(Math.abs(p))+')':''}`;}
+function metricCards(data,metrics){let h='<div class="cards">';for(const m of metrics){const {acct,series}=metricSeries(data,m);if(!acct){h+=`<div class="card"><div class="label">${escapeHtml(m.label)}</div><div class="value" style="color:var(--muted);font-size:13px">Not Available</div></div>`;continue;}const cur=series.at(-1)?.value??null,pr=series.at(-2)?.value??null;h+=`<div class="card"><div class="label">${escapeHtml(m.label)}</div><div class="value">${fmtMoney(cur)}</div><div class="delta">${escapeHtml(movement(cur,pr))}</div>${sparkline(series,150,30)}</div>`;}return h+'</div>';}
+function validationHtml(){const v=state.analysis?.validation||[];if(!v.length)return '<div class="status-line ok">Validation checks passed with no warnings.</div>';return `<ul class="validation-list">${v.map(x=>`<li class="${x.level==='err'?'err':'warn'}">${escapeHtml(x.text)}</li>`).join('')}</ul>`;}
+function ratioCards(){const r=state.analysis?.ratios||{},defs=[['grossMargin','Gross Margin'],['netMargin','Net Profit Margin'],['cogsPct','COGS % of Revenue'],['payrollPct','Payroll % of Revenue'],['opexPct','Operating Expense % of Revenue'],['arToRevenue','AR relative to Revenue']];let h='<div class="cards">';for(const [k,l] of defs){const x=r[k];h+=`<div class="card"><div class="label">${escapeHtml(l)}</div><div class="value">${fmtRatio(x?.current??null)}</div><div class="delta">Prior ${fmtRatio(x?.prior??null)}${x?.change!==null&&x?.change!==undefined?` · Change ${(x.change*100).toFixed(1)} pts`:''}</div><div class="status-line">Historical avg ${fmtRatio(x?.historical??null)}</div></div>`;}return h+'</div>';}
+function renderSummary(){const el=document.getElementById('view-summary');const eq=state.analysis.bsEq;let h='<h1>Summary</h1><p class="lede">Current-period financial review based only on values detected in the uploaded statements.</p>';if(eq.status==='critical')h+=`<div class="critical-banner">${escapeHtml(eq.text)}</div>`;h+='<div class="panel"><h2>Data validation</h2>'+validationHtml()+'</div>';if(state.pl)h+='<h2>Profit & Loss</h2>'+metricCards(state.pl,PL_METRICS);if(state.bs)h+='<h2>Balance Sheet</h2>'+metricCards(state.bs,BS_METRICS);h+='<h2>Margins & Ratios</h2>'+ratioCards();const e=state.analysis.exceptions,counts={critical:0,review:0,info:0,cleared:0};e.forEach(x=>counts[severityFor(x)]++);h+=`<h2>Review statistics</h2><div class="cards"><div class="card"><div class="label">Critical</div><div class="value">${counts.critical}</div></div><div class="card"><div class="label">Needs Review</div><div class="value">${counts.review}</div></div><div class="card"><div class="label">Informational</div><div class="value">${counts.info}</div></div><div class="card"><div class="label">Cleared</div><div class="value">${counts.cleared}</div></div></div><div class="panel"><h2>${escapeHtml(completionText())}</h2><div class="completion"><span style="width:${completion()}%"></span></div></div>`;if(e.length){h+='<h2>Top open items</h2>'+e.filter(x=>x.status==='Open').slice(0,8).map(exceptionRowHtml).join('');}h+=exportPanelHtml();el.innerHTML=h;wireExceptionControls(el);wireExport();}
+function renderTrend(which){const data=which==='pl'?state.pl:state.bs,metrics=which==='pl'?PL_METRICS:BS_METRICS,el=document.getElementById(which==='pl'?'view-pl-trend':'view-bs-trend');if(!data){el.innerHTML='<div class="empty">No data uploaded.</div>';return;}let h=`<h1>${which==='pl'?'Profit & Loss':'Balance Sheet'} Trend</h1><div class="panel" style="overflow-x:auto"><table class="data"><thead><tr><th class="acct">Metric</th>${data.periods.map(p=>`<th>${escapeHtml(p.label)}</th>`).join('')}</tr></thead><tbody>`;for(const m of metrics){const {series}=metricSeries(data,m);h+=`<tr class="total"><td class="acct">${escapeHtml(m.label)}</td>${series.length?series.map(s=>`<td>${fmtMoney(s.value)}</td>`).join(''):`<td colspan="${data.periods.length}">Not Available</td>`}</tr>`;}el.innerHTML=h+'</tbody></table></div>';}
+function renderVariance(which){const data=which==='pl'?state.pl:state.bs,varRes=which==='pl'?state.analysis.pl:state.analysis.bs,tag=which==='pl'?'PL':'BS',el=document.getElementById(which==='pl'?'view-pl-variance':'view-bs-variance');if(!data||!varRes){el.innerHTML='<div class="empty">Need at least two periods for variance review.</div>';return;}let h=`<h1>${which==='pl'?'Profit & Loss':'Balance Sheet'} Review — ${escapeHtml(varRes.prior.label)} vs ${escapeHtml(varRes.current.label)}</h1><div class="panel" style="overflow-x:auto"><table class="data"><thead><tr><th class="acct">Account</th><th>${escapeHtml(varRes.prior.label)}</th><th>${escapeHtml(varRes.current.label)}</th><th>$ Change</th><th>% Change</th><th>Flag</th><th class="acct">Account Review Comment</th></tr></thead><tbody>`;for(const a of data.accounts){const pr=getAccountValue(a,varRes.prior.key),cur=getAccountValue(a,varRes.current.key),d=pr===null||cur===null?null:cur-pr,p=pctChange(cur,pr),rowClass=a.isTotal?(a.depth<=0?'grand':'total'):'',ex=state.analysis.exceptions.filter(e=>e.statement===tag&&e.path.map(normName).join('||')===a.path.map(normName).join('||')),flag=ex.length?`<span class="severity ${escapeHtml(severityFor(ex[0]))}">${escapeHtml(severityFor(ex[0]).toUpperCase())}</span>`:'';h+=`<tr class="${rowClass}"><td class="acct" style="padding-left:${10+a.depth*14}px">${escapeHtml(a.name)}</td><td>${fmtMoney(pr)}</td><td>${fmtMoney(cur)}</td><td>${d===null?'N/A':(d>=0?'+':'')+fmtMoney(d)}</td><td>${fmtPct(p)}</td><td>${flag}</td><td class="comment"><textarea data-rowcomment="${escapeHtml(rowCommentKey(tag,a.path))}" placeholder="Comment...">${escapeHtml(state.comments[rowCommentKey(tag,a.path)]||'')}</textarea></td></tr>`;}el.innerHTML=h+'</tbody></table></div>';el.querySelectorAll('[data-rowcomment]').forEach(x=>x.oninput=()=>{state.comments[x.dataset.rowcomment]=x.value;persistState();});}
+function exceptionRowHtml(e){const sev=severityFor(e);return `<div class="exc-row ${sev==='critical'?'issue':''}" data-exid="${escapeHtml(e.id)}"><div class="head"><span>${escapeHtml(e.name)}</span><span><span class="severity ${sev}">${escapeHtml(sev.toUpperCase())}</span> <span class="stmt">${escapeHtml(e.statement==='PL'?'P&L':'Balance Sheet')}</span></span></div><div class="nums">${fmtMoney(e.prior)} → ${fmtMoney(e.current)} &nbsp; (${e.dollarChg===null?'N/A':(e.dollarChg>=0?'+':'')+fmtMoney(e.dollarChg)}, ${fmtPct(e.pctChg)})</div><div class="text"><strong>System Finding:</strong> ${escapeHtml(e.finding)}<br><small>Rule: ${escapeHtml(e.rule)} · Threshold: ${escapeHtml(e.threshold)}</small></div><div class="exc-controls"><select data-status="${escapeHtml(e.id)}">${STATUS_OPTIONS.map(x=>`<option ${x===e.status?'selected':''}>${x}</option>`).join('')}</select><textarea data-comment="${escapeHtml(e.id)}" placeholder="Exception Resolution Comment">${escapeHtml(e.reviewerComment)}</textarea></div></div>`;}
+function wireExceptionControls(root){root.querySelectorAll('[data-status]').forEach(x=>x.onchange=()=>{state.statuses[x.dataset.status]=x.value;const e=state.analysis.exceptions.find(z=>z.id===x.dataset.status);if(e)e.status=x.value;persistState();renderRail();const tab=state.activeTab;if(tab==='summary')renderSummary();else if(tab==='exceptions')renderExceptions();else if(tab==='final')renderFinal();else if(tab==='pl-variance')renderVariance('pl');else if(tab==='bs-variance')renderVariance('bs');});root.querySelectorAll('[data-comment]').forEach(x=>x.oninput=()=>{state.comments[x.dataset.comment]=x.value;const e=state.analysis.exceptions.find(z=>z.id===x.dataset.comment);if(e)e.reviewerComment=x.value;persistState();});}
+function renderAccountTrend(){const el=document.getElementById('view-account-trend');const datasets=[['PL','P&L',state.pl],['BS','Balance Sheet',state.bs]].filter(x=>x[2]);if(!datasets.length){el.innerHTML='<div class="empty">No data uploaded.</div>';return;}let h='<h1>Full Account Trend</h1><p class="lede">Select a statement and account to inspect all detected monthly values and month-over-month movement.</p><div class="panel"><div class="settings"><label>Statement<select id="trend-stmt">'+datasets.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('')+'</select></label><label style="min-width:320px">Account<select id="trend-account" style="min-width:320px"></select></label></div><div id="trend-detail" style="margin-top:18px"></div></div>';el.innerHTML=h;const stmt=document.getElementById('trend-stmt'),acct=document.getElementById('trend-account'),detail=document.getElementById('trend-detail');function fill(){const data=stmt.value==='PL'?state.pl:state.bs;acct.innerHTML=data.accounts.filter(a=>!a.isTotal).map((a,i)=>`<option value="${i}">${escapeHtml(a.path.join(' > '))}</option>`).join('');draw();}function draw(){const data=stmt.value==='PL'?state.pl:state.bs,list=data.accounts.filter(a=>!a.isTotal),a=list[+acct.value]||list[0];if(!a){detail.innerHTML='<div class="empty">No detail accounts detected.</div>';return;}detail.innerHTML=`<div class="status-line"><strong>Account Path:</strong> ${escapeHtml(a.path.join(' > '))}</div><div style="overflow-x:auto;margin-top:10px"><table class="data"><thead><tr><th class="acct">Period</th><th>Amount</th><th>MoM Movement</th></tr></thead><tbody>${data.periods.map((p,i)=>{const v=getAccountValue(a,p.key),prevPeriod=i>0?data.periods[i-1]:null,prevValue=prevPeriod?getAccountValue(a,prevPeriod.key):null,consecutive=!!prevPeriod&&p.key-prevPeriod.key===1,mv=!consecutive||prevValue===null||v===null?'Not Available':movement(v,prevValue);return `<tr><td class="acct">${escapeHtml(p.label)}</td><td>${fmtMoney(v)}</td><td>${escapeHtml(mv)}</td></tr>`;}).join('')}</tbody></table></div>`;}stmt.onchange=()=>{state.accountTrendSelection.statement=stmt.value;state.accountTrendSelection.path=null;fill();persistState();};acct.onchange=()=>{const data=stmt.value==='PL'?state.pl:state.bs,list=data.accounts.filter(a=>!a.isTotal),a=list[+acct.value];state.accountTrendSelection={statement:stmt.value,path:a?a.path.map(normName).join('||'):null};draw();persistState();};if(state.accountTrendSelection?.statement&&datasets.some(x=>x[0]===state.accountTrendSelection.statement))stmt.value=state.accountTrendSelection.statement;fill();if(state.accountTrendSelection?.path){const data=stmt.value==='PL'?state.pl:state.bs,list=data.accounts.filter(a=>!a.isTotal),idx=list.findIndex(a=>a.path.map(normName).join('||')===state.accountTrendSelection.path);if(idx>=0){acct.value=String(idx);draw();}}}
+function readyBlockers(){const a=state.analysis;if(!a)return ['Review has not been run.'];const b=[];if(!state.pl||!state.bs)b.push('Both P&L and Balance Sheet are required for a full review.');if(a.exceptions.some(e=>e.status==='Open'&&e.severity==='critical'))b.push('Open Critical exceptions remain.');if(a.exceptions.some(e=>e.status==='Open'&&e.severity==='review'))b.push('Open Review exceptions remain.');if(a.validation.some(v=>v.level==='err'))b.push('ERROR-level validation issues remain.');if(a.bsEq.status==='critical')b.push('Balance Sheet is out of balance.');if(state.pl&&state.bs&&state.pl.periods.at(-1)?.key!==state.bs.periods.at(-1)?.key)b.push('P&L and Balance Sheet latest periods do not match.');return [...new Set(b)];}
+function renderExceptions(){const el=document.getElementById('view-exceptions'),e=state.analysis.exceptions;let h='<h1>Exceptions</h1><p class="lede">System findings are separated from reviewer comments. New items default to Open.</p>';h+=e.length?e.map(exceptionRowHtml).join(''):'<div class="empty">No exceptions identified.</div>';el.innerHTML=h;wireExceptionControls(el);}
+function currentPeriodLabel(){const p=state.analysis?.pl?.current||state.analysis?.bs?.current;return p?.label||'Detected Period';}
+function finalMetricRows(){const p=state.analysis?.pl?.current,b=state.analysis?.bs?.current;const gm=state.analysis.ratios.grossMargin?.current??null,nm=state.analysis.ratios.netMargin?.current??null;const rows=[];if(p){for(const m of PL_METRICS){const a=metricAccount(state.pl,m);rows.push(['P&L',m.label,metricValue(state.pl,m,p.key),a?a.path.join(' > '):'Not mapped']);}rows.push(['P&L','Gross Margin %',gm,'Calculated: Gross Profit / Total Revenue']);rows.push(['P&L','Net Profit Margin %',nm,'Calculated: Net Income / Total Revenue']);}if(b){for(const m of BS_METRICS){const a=metricAccount(state.bs,m);rows.push(['Balance Sheet',m.label,metricValue(state.bs,m,b.key),a?a.path.join(' > '):'Not mapped']);}}return rows;}
+function renderFinal(){const el=document.getElementById('view-final'),e=state.analysis.exceptions,counts={critical:0,review:0,info:0,cleared:0},open={critical:0,review:0,info:0};e.forEach(x=>{counts[severityFor(x)]++;if(x.status==='Open')open[x.severity]++;});const blockers=readyBlockers();if(state.conclusion==='Ready to Share'&&blockers.length)state.conclusion='Pending Corrections';let h=`<h1>Financial Review — ${escapeHtml(currentPeriodLabel())}</h1><p class="lede">Final review conclusion and reviewer notes for the detected current period.</p>`;if(open.critical)h+=`<div class="critical-banner">${open.critical} Critical item${open.critical===1?' remains':'s remain'} open. Resolve or document these items before the financial reports are shared.</div>`;if(blockers.length)h+=`<div class="critical-banner">Ready to Share is unavailable until all Critical and Review items are closed and validation issues are resolved.<br><small>${escapeHtml(blockers.join(' '))}</small></div>`;h+=`<div class="panel"><h2>Key metrics</h2><table class="data"><thead><tr><th class="acct">Statement</th><th class="acct">Metric</th><th class="acct">Mapped Source</th><th>Value</th></tr></thead><tbody>${finalMetricRows().map(r=>`<tr><td class="acct">${escapeHtml(r[0])}</td><td class="acct">${escapeHtml(r[1])}</td><td class="acct">${escapeHtml(r[3])}</td><td>${r[1].includes('%')?fmtRatio(r[2]):fmtMoney(r[2])}</td></tr>`).join('')}</tbody></table></div><div class="cards"><div class="card"><div class="label">Open Critical</div><div class="value">${open.critical}</div></div><div class="card"><div class="label">Open Review</div><div class="value">${open.review}</div></div><div class="card"><div class="label">Open Info</div><div class="value">${open.info}</div></div><div class="card"><div class="label">Total Open</div><div class="value">${open.critical+open.review+open.info}</div></div><div class="card"><div class="label">Cleared</div><div class="value">${counts.cleared}</div></div></div><div class="panel"><h2>${escapeHtml(completionText())}</h2><div class="completion"><span style="width:${completion()}%"></span></div></div><div class="panel"><div class="review-grid"><div class="review-field"><label>Reviewer Conclusion</label><select id="review-conclusion">${CONCLUSION_OPTIONS.map(x=>`<option ${x===state.conclusion?'selected':''} ${x==='Ready to Share'&&blockers.length?'disabled':''}>${x}</option>`).join('')}</select></div><div class="review-field"><label>Reviewer Notes</label><textarea id="review-notes">${escapeHtml(state.reviewerNotes)}</textarea></div></div></div>`+exportPanelHtml();el.innerHTML=h;document.getElementById('review-conclusion').onchange=ev=>{if(ev.target.value==='Ready to Share'&&readyBlockers().length){ev.target.value=state.conclusion;return;}state.conclusion=ev.target.value;persistState();};document.getElementById('review-notes').oninput=ev=>{state.reviewerNotes=ev.target.value;persistState();};wireExport();}
+function exportPanelHtml(){return `<div class="panel"><h2>Export</h2><p class="lede">Downloads the full review workbook, including summary, exceptions, statement reviews, trends, settings, and validation.</p><button class="primary" id="btn-export">Download review report (.xlsx)</button><span class="status-line" id="status-export"></span></div>`;}
+const MONEY_FMT='#,##0.00;(#,##0.00)';
+function styleHeaderRow(row){row.font={name:'Arial',bold:true,size:10};row.eachCell(c=>{c.border={bottom:{style:'thin'}};c.alignment={...c.alignment,vertical:'middle'};});}function styleTotalRow(row,grand){row.font={name:'Arial',bold:true,size:10};row.eachCell(c=>c.border={top:{style:grand?'double':'thin'}});}function styleNormalRow(row){row.font={name:'Arial',size:10};}
+function addReviewSheet(wb,title,data,varRes,tag){const ws=wb.addWorksheet(title);ws.columns=[{width:42},{width:15},{width:15},{width:14},{width:11},{width:14},{width:58},{width:50}];if(!data||!varRes){ws.addRow(['Not enough periods uploaded to build this review.']);return;}const hr=ws.addRow(['Account',varRes.prior.label,varRes.current.label,'$ Change','% Change','Flag','System Finding','Account Review Comment']);styleHeaderRow(hr);for(const a of data.accounts){const pr=getAccountValue(a,varRes.prior.key),cur=getAccountValue(a,varRes.current.key),d=pr===null||cur===null?null:cur-pr,p=pctChange(cur,pr),ex=state.analysis.exceptions.filter(e=>e.statement===tag&&e.path.map(normName).join('||')===a.path.map(normName).join('||')),row=ws.addRow([a.name,pr,cur,d,p,ex.map(x=>severityFor(x)).join(', '),ex.map(x=>x.finding).join(' | '),state.comments[rowCommentKey(tag,a.path)]||'']);[2,3,4].forEach(i=>row.getCell(i).numFmt=MONEY_FMT);row.getCell(5).numFmt='0.0%';row.getCell(1).alignment={indent:Math.min(a.depth,15)};row.getCell(7).alignment={wrapText:true};row.getCell(8).alignment={wrapText:true};a.isTotal?styleTotalRow(row,a.depth<=0):styleNormalRow(row);}}
+function addExceptionsSheet(wb){const ws=wb.addWorksheet('Exceptions Summary');ws.columns=[{width:14},{width:28},{width:50},{width:14},{width:15},{width:14},{width:15},{width:14},{width:11},{width:12},{width:24},{width:24},{width:60},{width:50},{width:50},{width:20}];styleHeaderRow(ws.addRow(['Statement','Account','Full Account Path','Prior Period','Prior Amount','Current Period','Current Amount','Dollar Change','Percentage Change','Severity','Rule Triggered','Threshold Used','System Finding','Account Review Comment','Exception Resolution Comment','Review Status']));for(const e of state.analysis.exceptions){const vr=e.statement==='PL'?state.analysis.pl:state.analysis.bs,accountComment=state.comments[rowCommentKey(e.statement,e.path)]||'',row=ws.addRow([e.statement==='PL'?'P&L':'Balance Sheet',e.name,e.path.join(' > '),vr?.prior?.label||'',e.prior,vr?.current?.label||'',e.current,e.dollarChg,e.pctChg,severityFor(e),e.rule,e.threshold,e.finding,accountComment,e.reviewerComment,e.status]);[5,7,8].forEach(i=>row.getCell(i).numFmt=MONEY_FMT);row.getCell(9).numFmt='0.0%';[13,14,15].forEach(i=>row.getCell(i).alignment={wrapText:true});styleNormalRow(row);}}
+function addTrendSheet(wb,title,data,metrics){const ws=wb.addWorksheet(title);if(!data){ws.addRow(['No data uploaded.']);return;}ws.columns=[{width:28}].concat(data.periods.map(()=>({width:14})));styleHeaderRow(ws.addRow(['Metric',...data.periods.map(p=>p.label)]));for(const m of metrics){const {series}=metricSeries(data,m),row=ws.addRow([m.label,...(series.length?series.map(s=>s.value):data.periods.map(()=>null))]);row.font={name:'Arial',bold:true,size:10};for(let i=2;i<=data.periods.length+1;i++)row.getCell(i).numFmt=MONEY_FMT;}}
+function addAccountTrendSheet(wb){const ws=wb.addWorksheet('Account Trend');ws.columns=[{width:18},{width:50},{width:16},{width:20}];styleHeaderRow(ws.addRow(['Period','Account Path','Amount','MoM Movement']));const sel=state.accountTrendSelection||{},data=sel.statement==='BS'?state.bs:state.pl;if(!data||!sel.path){ws.addRow(['No account selected in Account Trend.']);return;}const a=data.accounts.filter(x=>!x.isTotal).find(x=>x.path.map(normName).join('||')===sel.path);if(!a){ws.addRow(['Selected account is no longer available.']);return;}data.periods.forEach((p,i)=>{const v=getAccountValue(a,p.key),prev=i>0?data.periods[i-1]:null,pv=prev?getAccountValue(a,prev.key):null,consecutive=!!prev&&p.key-prev.key===1,mv=!consecutive||pv===null||v===null?null:v-pv,row=ws.addRow([p.label,a.path.join(' > '),v,mv]);row.getCell(3).numFmt=MONEY_FMT;row.getCell(4).numFmt=MONEY_FMT;styleNormalRow(row);});}
+function addSummarySheet(wb){const ws=wb.addWorksheet('Review Summary');ws.columns=[{width:28},{width:22},{width:22}];styleHeaderRow(ws.addRow(['Financial Review',currentPeriodLabel(),'']));for(const r of finalMetricRows()){const row=ws.addRow([r[0],r[1],r[2]]);row.getCell(3).numFmt=r[1].includes('%')?'0.0%':MONEY_FMT;}ws.addRow([]);ws.addRow(['Balance Sheet Equation',state.analysis.bsEq.text,'']);ws.addRow(['Review Completion',completion()/100,state.analysis.exceptions.length?'':'No exceptions identified']);ws.lastRow.getCell(2).numFmt='0%';const counts={Critical:0,Review:0,Info:0,Cleared:0};state.analysis.exceptions.forEach(e=>counts[severityFor(e)[0].toUpperCase()+severityFor(e).slice(1)]++);Object.entries(counts).forEach(([k,v])=>ws.addRow([k,v]));ws.addRow(['Open Items',state.analysis.exceptions.filter(e=>e.status==='Open').length]);ws.addRow(['Reviewer Conclusion',state.conclusion]);ws.addRow(['Reviewer Notes',state.reviewerNotes]);ws.getColumn(2).alignment={wrapText:true};}
+function addSettingsSheet(wb){const ws=wb.addWorksheet('Review Settings - Validation');ws.columns=[{width:34},{width:80}];styleHeaderRow(ws.addRow(['Setting / Validation','Value']));[['Dollar Materiality',state.opts.dollarThreshold],['Percentage Materiality',state.opts.pctThreshold],['Historical Lookback',state.opts.lookbackMonths],['BS Equation Tolerance',state.opts.bsTolerance],['Sign Change Materiality',state.opts.signThreshold],['Ratio/Margin Variance Threshold',state.opts.ratioThreshold],['AR vs Revenue Growth Gap',state.opts.arRevenueGap],['Stale Balance % Tolerance',state.opts.stalePctTolerance],['Stale Balance $ Tolerance',state.opts.staleAbsTolerance]].forEach(x=>ws.addRow(x));ws.addRow(['P&L Files',state.files.pl.join(', ')]);ws.addRow(['BS Files',state.files.bs.join(', ')]);ws.addRow(['P&L Detected Entity',state.pl?.identity||'Not Available']);ws.addRow(['BS Detected Entity',state.bs?.identity||'Not Available']);ws.addRow(['P&L Periods',state.pl?.periods.map(p=>p.label).join(', ')||'Not Available']);ws.addRow(['BS Periods',state.bs?.periods.map(p=>p.label).join(', ')||'Not Available']);state.analysis.validation.forEach(v=>ws.addRow(['Validation '+v.level.toUpperCase(),v.text]));ws.addRow(['Generated',new Date().toLocaleString()]);ws.getColumn(2).alignment={wrapText:true};}
+async function exportWorkbook(){const wb=new ExcelJS.Workbook();addSummarySheet(wb);addExceptionsSheet(wb);addReviewSheet(wb,'PL Review',state.pl,state.analysis.pl,'PL');addReviewSheet(wb,'BS Review',state.bs,state.analysis.bs,'BS');addTrendSheet(wb,'PL Trend',state.pl,PL_METRICS);addTrendSheet(wb,'BS Trend',state.bs,BS_METRICS);addAccountTrendSheet(wb);addSettingsSheet(wb);const buf=await wb.xlsx.writeBuffer();downloadBlob(buf,`Monthly_Financial_Review_${currentPeriodLabel().replace(/[^A-Za-z0-9]/g,'_')}.xlsx`);}
+function downloadBlob(buf,filename){const blob=new Blob([buf],{type:'application/octet-stream'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+function wireExport(){const btn=document.getElementById('btn-export');if(!btn)return;btn.onclick=async()=>{const s=document.getElementById('status-export');btn.disabled=true;s.textContent='Building workbook…';try{await exportWorkbook();s.textContent='Downloaded.';s.className='status-line ok';}catch(e){console.error(e);s.textContent='Could not build workbook: '+e.message;s.className='status-line err';}finally{btn.disabled=false;}};}
+async function handleFiles(kind,files){const list=document.getElementById('filelist-'+kind),status=document.getElementById('status-'+kind),dz=document.getElementById('dz-'+kind),analyzeStatus=document.getElementById('status-analyze');if(!files?.length)return;state.analysis=null;if(kind==='pl'){state.pl=null;state.identities.pl=null;}else{state.bs=null;state.identities.bs=null;}persistState();state.files[kind]=Array.from(files).map(f=>f.name);dz.classList.remove('filled');list.innerHTML=Array.from(files).map(f=>`<div>${escapeHtml(f.name)}</div>`).join('');status.textContent='Reading…';status.className='status-line';if(analyzeStatus){analyzeStatus.textContent='Files changed — run review again.';analyzeStatus.className='status-line warn';}switchTab('upload');updateAnalyzeButton();try{const results=[];for(const f of files)results.push(await readBestSheet(f));const merged=mergeStatement(results);if(!merged.periods.length){status.textContent='Validation error: no reliable financial-period header could be detected. Check the QBO export format.';status.className='status-line err';return;}if(kind==='pl'){state.pl=merged;state.identities.pl=merged.identity||null;}else{state.bs=merged;state.identities.bs=merged.identity||null;}dz.classList.add('filled');status.innerHTML=`Detected ${merged.periods.length} period(s), ${merged.accounts.filter(a=>!a.isTotal).length} detail account(s).<br><strong>Fresh upload loaded for this session.</strong>${merged.identity?`<br>Detected entity: <strong>${escapeHtml(merged.identity)}</strong>`:'<br>Entity could not be detected reliably; it will require reviewer confirmation.'}<br>${merged.periods.map(p=>`<span class="periodchip">${escapeHtml(p.label)}</span>`).join('')}`;status.className='status-line ok';}catch(e){console.error(e);status.textContent='Error reading file(s): '+e.message;status.className='status-line err';}finally{persistState();updateAnalyzeButton();renderRail();}}
+function updateAnalyzeButton(){document.getElementById('btn-analyze').disabled=!(state.pl&&state.bs);}
+function readOpts(){state.opts.dollarThreshold=Math.max(0,Number(document.getElementById('opt-dollar').value)||0);state.opts.pctThreshold=Math.max(0,Number(document.getElementById('opt-pct').value)||0)/100;state.opts.lookbackMonths=Math.max(2,Number(document.getElementById('opt-lookback').value)||6);state.opts.bsTolerance=Math.max(0,Number(document.getElementById('opt-bs-tol').value)||0);state.opts.signThreshold=Math.max(0,Number(document.getElementById('opt-sign').value)||0);state.opts.ratioThreshold=Math.max(0,Number(document.getElementById('opt-ratio').value)||0)/100;state.opts.arRevenueGap=Math.max(0,Number(document.getElementById('opt-ar-gap').value)||0)/100;state.opts.stalePctTolerance=Math.max(0,Number(document.getElementById('opt-stale-pct').value)||0)/100;state.opts.staleAbsTolerance=Math.max(0,Number(document.getElementById('opt-stale-abs').value)||0);}
+document.getElementById('file-pl').addEventListener('change',e=>handleFiles('pl',e.target.files));document.getElementById('file-bs').addEventListener('change',e=>handleFiles('bs',e.target.files));document.getElementById('btn-clear-saved').addEventListener('click',()=>{clearPersistedReview();state.pl=null;state.bs=null;state.files={pl:[],bs:[]};state.identities={pl:null,bs:null};state.analysis=null;state.comments={};state.statuses={};state.conclusion='Pending Review';state.reviewerNotes='';state.reviewPeriodKey=null;state.accountTrendSelection={statement:'PL',path:null};document.getElementById('file-pl').value='';document.getElementById('file-bs').value='';for(const kind of ['pl','bs']){document.getElementById('filelist-'+kind).innerHTML='';const st=document.getElementById('status-'+kind);st.textContent='';st.className='status-line';document.getElementById('dz-'+kind).classList.remove('filled');}const s=document.getElementById('status-analyze');s.textContent='Saved review data cleared from this browser.';s.className='status-line ok';updateAnalyzeButton();switchTab('upload');renderRail();});document.getElementById('btn-analyze').addEventListener('click',()=>{if(!state.pl||!state.bs){const s=document.getElementById('status-analyze');s.textContent='Both P&L and Balance Sheet are required before Run Review.';s.className='status-line err';updateAnalyzeButton();return;}readOpts();runAnalysis();const s=document.getElementById('status-analyze');if(s){s.textContent='Review refreshed for the current uploaded files.';s.className='status-line ok';}switchTab('summary');});const restored=restoreState();if(restored){for(const [id,key,scale] of [['opt-dollar','dollarThreshold',1],['opt-pct','pctThreshold',100],['opt-lookback','lookbackMonths',1],['opt-bs-tol','bsTolerance',1],['opt-sign','signThreshold',1],['opt-ratio','ratioThreshold',100],['opt-ar-gap','arRevenueGap',100],['opt-stale-pct','stalePctTolerance',100],['opt-stale-abs','staleAbsTolerance',1]]){const el=document.getElementById(id);if(el&&state.opts[key]!==undefined)el.value=state.opts[key]*scale;}updateAnalyzeButton();for(const kind of ['pl','bs']){const list=document.getElementById('filelist-'+kind),st=document.getElementById('status-'+kind),names=state.files?.[kind]||[],data=kind==='pl'?state.pl:state.bs;if(list&&names.length)list.innerHTML=names.map(n=>`<div>${escapeHtml(n)} <span class="status-line">(restored review data)</span></div>`).join('');if(st&&data?.periods?.length){st.innerHTML=`Restored saved review data: ${data.periods.length} period(s). Re-upload files to replace it.`;st.className='status-line ok';}}state.activeTab='summary';renderRail();switchTab('summary');}else renderRail();
+</script>
+</body>
+</html>
